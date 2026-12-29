@@ -20,7 +20,7 @@ const pageInfo = {
 const symbol = p => p.icon && p.icon!=='0' ? p.icon : pageInfo[p.kind]?.[0] || 'EA86'
 const box = (x,y,w,h) => ({x,y,w,h})
 
-function compact(p,idle,accent,dot) {
+function compact(p,idle,accent,dot,motion,root) {
   const {w,h,kind}=p
   const draw=[], slot={draw}
   if (!dot && p.canvas) return slot
@@ -52,7 +52,9 @@ function compact(p,idle,accent,dot) {
   const radius=dot ? 8 : Math.min(10,cy-4)
   if (kind==='media' && p.cover) {
     const size=dot ? 18 : h-8
-    slot.cover=box(cx-size/2,cy-size/2,size,size)
+    const rect=box(cx-size/2,cy-size/2,size,size)
+    if (motion) (root || slot).layers=[artwork(rect,size/2)]
+    else slot.cover=rect
   } else if (progress!=null && progress>=0) {
     draw.push('ring '+cx+' '+cy+' '+radius+' 2.3 1 #FFFFFF30',
               'ring '+cx+' '+cy+' '+radius+' 2.3 '+Math.min(1,progress)+' '+color)
@@ -67,7 +69,9 @@ function compact(p,idle,accent,dot) {
   let end=w-8
   if (kind==='media' && p.meter) {
     end=w-36
-    slot.meter=box(w-30,h*.23,19,h*.54)
+    const rect=box(w-30,h*.23,19,h*.54)
+    if (motion) (slot.layers ||= []).push({...rect,source:'media.meter'})
+    else slot.meter=rect
   } else if (kind==='jobs' && progress>=0) {
     end-=42
     draw.push(['bold',end,0,42,h,12,'r',color,Math.round(progress*100)+'%'].join(' '))
@@ -108,8 +112,11 @@ function shell(frame,s,accent) {
     }
   }
   if (!s.expanded) {
-    frame.parts=(v.parts||[]).map(p=>compact(p,v.idle,accent,false))
-    frame.dots=(v.dots||[]).map(p=>compact(p,v.idle,accent,true))
+    // Only one compact slot shares the island origin. Side slots and dots stay local.
+    const motion=v.motion===1
+    const root=v.parts?.length===1 && !v.alert && !v.sensor ? frame : null
+    frame.parts=(v.parts||[]).map(p=>compact(p,v.idle,accent,false,motion,root))
+    frame.dots=(v.dots||[]).map(p=>compact(p,v.idle,accent,true,motion))
     return
   }
   const pages=v.pages||[], nav=frame.nav=[], hits=frame.navHits=[]
@@ -138,6 +145,33 @@ function shell(frame,s,accent) {
   if(more) tab(x,step-2,'E712','pages')
   else if (v.battery && right-x>=48)
     nav.push(['text',x,0,right-x-7,40,11.5,'r','#A6A8AE',v.battery.level+'%'].join(' '))
+}
+
+// Both snapshots describe their own endpoint. No per-frame JS or media paths.
+function artwork(rect,radius) {
+  return {...rect,id:'album',source:'media.art',radius,follow:true,
+    draw:['rect 0 0 24 24 5 #353945','icon 6 6 12 E8D6 #F1F3FA']}
+}
+function presentation(frame,s) {
+  const v=s.surface
+  if (v?.motion!==1) return
+  const slow=desk.settings.motion==='220,40,450,19'
+  const spring=desk.settings.bounce!=='0'
+  frame.transition={
+    open:{ms:slow?420:305,curve:spring?'spring':'smooth'},
+    close:{ms:slow?360:245,curve:'smooth'},
+    resize:{ms:slow?300:185,curve:'smooth'},
+    page:{ms:slow?240:170,curve:'smooth'},
+    split:0.47,lift:12,blend:0.4
+  }
+  frame.opacity=0.98
+  if (desk.settings.look==='1') {
+    frame.bg='#16161A'
+    frame.opacity=0.74
+  } else if (desk.settings.look==='2' && v.tone) {
+    const tint=hex=>Math.round(5+0.3*parseInt(hex,16)).toString(16).padStart(2,'0')
+    frame.bg='#'+v.tone.slice(1).match(/../g).map(tint).join('')
+  }
 }
 
 function paint(s) {
@@ -180,6 +214,7 @@ function paint(s) {
   frame.bg = desk.settings.color || '#142039'
   frame.radius = s.expanded ? 24 : 14
   frame.draw = ['circle 4 4 38 #668AFF26', 'circle '+(w-8)+' '+h+' 54 #49E3CE20']
+  presentation(frame,s)
   if (!s.expanded && current && current.text && !current.canvas && w>95) {
     const color = current.level==='urgent' ? '#FFBD73' : accent
     frame.compact = [
@@ -206,6 +241,7 @@ function paint(s) {
     return frame
   }
   if (!data) return frame
+  const top=surface.top+(frame.header?.length ? surface.header : 0)
   const d = data
   // Layout belongs to the provider. Keep page heights stable while paging.
   const rows = d.items?.length || 0
@@ -241,6 +277,9 @@ function paint(s) {
     case 'media': {
       const height = frame.bodyHeight-34
       const y = (height-74)/2
+      if (surface.motion===1) {
+        frame.layers=[artwork(box(18,top+y,74,74),37)]
+      }
       hit(18,y,74,74,'player')
       const right = d.lyrics.length ? Math.min(310,w*0.57) : w-16
       text(108,y,right-108,21,15,'l',ink,d.title)
@@ -342,7 +381,9 @@ function paint(s) {
       d.items.forEach((note,i)=>{
         const height=30+17*Math.max(1,note.lines.length)
         const left=surface.chrome===1 ? 62 : 18
-        if (surface.chrome===1) (frame.logos ||= []).push({index:i,x:18,y:y+5,w:34,h:34})
+        if (surface.motion===1) {
+          ;(frame.layers ||= []).push({...box(18,top+y+5,34,34),source:'notification.'+i})
+        } else if (surface.chrome===1) (frame.logos ||= []).push({index:i,x:18,y:y+5,w:34,h:34})
         text(left,y,w-left-18,24,13,'l',ink,note.app+'  ·  '+note.title,true)
         note.lines.forEach((l,k)=>text(left,y+23+k*17,w-left-18,17,12,'l',dim,l))
         hit(16,y,w-32,height-2,'note.'+i)

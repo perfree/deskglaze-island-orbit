@@ -6,6 +6,8 @@
 
 支持 `surface.chrome=1` 时，这个插件负责收起态、小圆点、页签、右键菜单和提醒布局。通知图标由宿主按序号绘制。点「全部活动」可以找到被折叠的插件。
 
+支持 `surface.motion=1` 时，插件用 `frame.transition` 定义开合时长和缓动曲线，用同名图层连接收起与展开时的封面位置。修改 `main.js` 的 `presentation` 和 `artwork` 即可调整动画。通知图标、音量柱和封面按权限由宿主提供，逐帧绘制无需调用脚本。
+
 ## 安装和开发
 
 从 [Releases](https://github.com/perfree/deskglaze-island-orbit/releases) 下载 ZIP，解压到 `%APPDATA%\DeskGlaze\plugins\island-orbit\`，确保 `plugin.ini` 与 `main.js` 在这一层。也可以通过商店安装。请先备份同名目录中的本地修改。
@@ -25,3 +27,5 @@ Page-specific permissions cover media, task progress, audio, devices, dropped fi
 With `surface.chrome=1`, this plugin lays out compact activities, dots, tabs, context menus and alerts. The host draws notification icons by index. Open “All activities” for hidden tabs.
 
 Use Node.js 22 to run `node --test` and `node tools/package.mjs`. See the [plugin handbook](https://github.com/perfree/deskglaze-plugins/blob/main/docs/writing.en.md#build-your-own-island).
+
+On hosts with `surface.motion=1`, edit `presentation` and `artwork` in `main.js` to change timing, easing and shared layers. The host interpolates the two layouts locally and supplies notification icons, levels and album art subject to permissions. No script timer is needed.

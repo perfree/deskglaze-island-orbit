@@ -5,10 +5,10 @@ import vm from 'node:vm'
 
 const manifest = readFileSync('plugin.ini','utf8')
 const code = readFileSync('main.js','utf8')
-function provider(lang) {
+function provider(lang,settings={}) {
   const events = {}
   let frame, focused
-  const desk = {lang,settings:{},on:(k,f)=>events[k]=f,islandHost:{
+  const desk = {lang,settings,on:(k,f)=>events[k]=f,islandHost:{
     onChange:f=>events.state=f,render:f=>frame=f,focus:async id=>focused=id
   }}
   vm.runInNewContext(code,{desk})
@@ -87,4 +87,34 @@ for (const lang of ['zh','en']) test(lang+' chrome, overflow and notification ic
   assert.ok(c.dots[0].draw.length)
   assert.ok(c.alert.icon && c.alert.sub)
   assert.ok(c.parts.every(slot=>slot.draw.every(cmd=>!cmd.includes(';'))))
+})
+
+
+test('shared layers use provider coordinates, not hit bounds',()=>{
+  const p=provider('en',{look:'2'})
+  const slot={kind:'media',w:180,h:32,cover:true,meter:true,text:'Playing'}
+  const surface={motion:1,chrome:1,top:40,header:36,page:'media',tone:'#AACCEE',parts:[slot]}
+  const small=p.paint({expanded:false,surface})
+  const big=p.paint({activities:[{id:'workbench',text:'RAM'}],surface:{...surface,data:pages.media}})
+  assert.equal(small.layers[0].id,big.layers[0].id)
+  assert.equal(small.layers[0].source,'media.art')
+  assert.equal(small.parts[0].layers[0].source,'media.meter')
+  assert.equal(big.layers[0].y,40+(big.header?.length?36:0))
+  assert.equal(big.controls[0].bind,'player')
+  assert.equal(big.controls[0].y,0)
+  assert.equal(small.bg,big.bg)
+  assert.equal(small.transition.open.curve,'spring')
+  const slow=provider('en',{motion:'220,40,450,19',bounce:'0'}).paint({expanded:false,surface})
+  assert.ok(slow.transition.close.ms>small.transition.close.ms)
+  assert.notEqual(slow.transition.open.curve,'spring')
+  const side=p.paint({expanded:false,surface:{...surface,parts:[slot,{kind:'activity',canvas:true}]}})
+  assert.equal(side.layers,undefined)
+  assert.equal(side.parts[0].layers[0].source,'media.art')
+  assert.equal(side.parts[1].draw.length,0)
+  for(const state of [{...surface,parts:[{...slot,cover:false}]},{...surface,sensor:{}},{...surface,alert:{kind:'message'}}]) {
+    assert.equal(p.paint({expanded:false,surface:state}).layers,undefined)
+  }
+  const notes=p.paint({surface:{...surface,page:'notifications',data:pages.notifications}})
+  assert.equal(notes.layers[0].source,'notification.0')
+  assert.equal(notes.controls[0].bind,'note.0')
 })
