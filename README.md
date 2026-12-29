@@ -1,0 +1,23 @@
+# 环轨灵动岛 · Orbit Island
+
+在 DeskGlaze 的插件商店搜索「环轨灵动岛」，安装并启用。如果已经有其他岛，打开插件详情，点击「切换到这个灵动岛」。默认空闲时只留细线。需要常驻时手动开启「平常也显示」。
+
+新版提供者需要 API 10。宿主支持 `opt_scene=1` 时，`main.js` 绘制展开内容。较早的 API 10 宿主使用自己的原生详情页。活动顺序、屏蔽项、插件画布和点击由 DeskGlaze 统一转发。环轨导航只展示前四个快捷项，所有活动仍可从公用页签进入。
+
+## 安装和开发
+
+从 [Releases](https://github.com/perfree/deskglaze-island-orbit/releases) 下载 ZIP，解压到 `%APPDATA%\DeskGlaze\plugins\island-orbit\`，确保 `plugin.ini` 与 `main.js` 在这一层。也可以通过商店安装。请先备份同名目录中的本地修改。
+
+本插件按当前页面读取媒体、任务进度、音频、设备状态、文件名、剪贴板历史和通知。剪贴板记录只保存在内存，可在设置里关闭。天气和在线歌词是按用户设置启用的宿主功能。插件脚本没有联网和执行外部命令的权限。
+
+使用 Node.js 22 运行 `node --test` 和 `node tools/package.mjs`。发布时推送与 `plugin.ini` 版本相符的 `vX.Y.Z` 标签。参见[开发手册](https://github.com/perfree/deskglaze-plugins/blob/main/docs/writing.md#制作灵动岛)。
+
+## English
+
+Install **Orbit Island** from the DeskGlaze store or extract the release ZIP to `%APPDATA%\DeskGlaze\plugins\island-orbit\`. Reload, enable it and select it in plugin details. **Always visible** defaults to off. The island collapses to a thin line when idle.
+
+Requires plugin API 10. Hosts supporting `opt_scene=1` use the provider's own detail pages. Earlier API 10 hosts supply native pages. The host keeps publisher canvases, actions, order and blocked activities consistent across providers.
+
+Page-specific permissions cover media, task progress, audio, devices, dropped filenames, clipboard history and notifications. Clipboard history stays in memory and can be disabled. Weather and online lyrics are optional host features. The script has no network or command execution permission.
+
+Use Node.js 22 to run `node --test` and `node tools/package.mjs`. See the [plugin handbook](https://github.com/perfree/deskglaze-plugins/blob/main/docs/writing.en.md#build-your-own-island).

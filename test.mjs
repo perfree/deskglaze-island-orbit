@@ -1,0 +1,64 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import vm from 'node:vm'
+
+const manifest = readFileSync('plugin.ini','utf8')
+const code = readFileSync('main.js','utf8')
+function provider(lang) {
+  const events = {}
+  let frame, focused
+  const desk = {lang,settings:{},on:(k,f)=>events[k]=f,islandHost:{
+    onChange:f=>events.state=f,render:f=>frame=f,focus:async id=>focused=id
+  }}
+  vm.runInNewContext(code,{desk})
+  return {
+    paint(s) {frame=undefined; events.state({version:1,rev:42,expanded:true,width:440,height:160,activities:[],...s}); return frame},
+    click(act) {events.act?.({act}); return focused}
+  }
+}
+test('idle is opt-in in both locales',()=>{
+  for (const key of ['set','set.en']) assert.ok(manifest.split(/\r?\n/).some(line=>line.startsWith(key+'=idle ') && line.endsWith('switch 0')))
+  assert.match(manifest,/^flash_idle=\{@idle\}$/m)
+})
+test('only the matching protocol and granted page get controls',()=>{
+  const p=provider('zh')
+  assert.equal(p.paint({version:2}),undefined)
+  for (const surface of [undefined,{page:'activity'},{page:'clipboard',data:null}]) {
+    const f=p.paint({surface})
+    assert.equal(f.controls.length+f.body.length,0)
+  }
+  assert.equal(p.paint({expanded:false,surface:{page:'home',idle:[]}}).compact,undefined)
+  assert.match(p.paint({expanded:false,surface:{page:'home',idle:['09:03']}}).compact[0],/09:03/)
+})
+test('the provider leaves publisher canvases intact and routes shortcuts by id',()=>{
+  const p=provider('en')
+  const activities=[{id:'weather',text:'sunny'},{id:'clock',text:'12:00',canvas:true}]
+  const s={activities,focus:'clock',surface:{page:'activity'}}
+  assert.equal(p.paint({...s,expanded:false}).compact,undefined)
+  const f=p.paint(s)
+  assert.equal(f.body.length,0)
+  if (f.buttons) assert.equal(p.click(f.buttons[1].act),'clock')
+})
+const pages={
+  home:{clock:'11:02',date:'12/29',timers:true,minutes:15},
+  timer:{left:12,total:60,pending:60},watch:{elapsed:120},
+  media:{title:'a;\nb',lyrics:['1','2'],position:10,duration:30,seek:true},
+  jobs:{items:[{index:0,name:'task',value:0.5}]},
+  audio:{volume:0.45,items:[{name:'out'}]},devices:{mic:'Mic',camera:'Camera',muted:false},
+  files:{items:Array.from({length:12},(_,index)=>({index,name:'file'})),total:2,at:0,count:0},
+  clipboard:{items:[{text:'a;\nb',index:2,transform:true}]},drop:{},
+  notifications:{items:[{app:'a',title:'b',lines:['c']}]}
+}
+for(const lang of ['en','zh']) test(lang+' native page layouts',()=>{
+  const p=provider(lang)
+  for(const [page,data] of Object.entries(pages)){
+    const f=p.paint({surface:{top:40,page,data}})
+    assert.equal(f.rev,42)
+    assert.ok(f.bodyHeight>=36 && f.bodyHeight<=420,page)
+    assert.ok(f.body.length && f.body.length<=128,page)
+    assert.ok(f.controls.length && f.controls.length<=64,page)
+    assert.doesNotMatch(f.body.join(' '),/NaN|undefined|Infinity|[;\r\n]/)
+    for(const {x,y,w,h,bind} of f.controls) assert.ok(bind && x>=0 && y>=0 && w>0 && h>0 && x+w<=440.01 && y+h<=f.bodyHeight,page+' '+bind)
+  }
+})
