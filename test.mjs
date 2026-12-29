@@ -62,3 +62,29 @@ for(const lang of ['en','zh']) test(lang+' native page layouts',()=>{
     for(const {x,y,w,h,bind} of f.controls) assert.ok(bind && x>=0 && y>=0 && w>0 && h>0 && x+w<=440.01 && y+h<=f.bodyHeight,page+' '+bind)
   }
 })
+
+for (const lang of ['zh','en']) test(lang+' chrome, overflow and notification icons',()=>{
+  const p=provider(lang)
+  const list=Array.from({length:24},(_,index)=>({index,kind:'activity',name:'App '+index,selected:index===23,panel:true}))
+  const f=p.paint({surface:{chrome:1,page:'activity',pages:list}})
+  assert.ok(f.navHits.some(h=>h.bind==='pages'))
+  assert.ok(f.navHits.some(h=>h.bind==='page.23'))
+  assert.ok(f.navHits.some(h=>h.bind==='panel'))
+  assert.ok(f.navHits.every(h=>h.x>=0 && h.x+h.w<=440 && h.y+h.h<=40))
+  assert.ok(f.context.some(e=>e.bind==='publisher'))
+  const n=p.paint({surface:{chrome:1,page:'notifications',data:pages.notifications}})
+  assert.equal(n.logos[0].index,0)
+  assert.ok(n.body.some(cmd=>cmd.includes(' 62 0 ')))
+  assert.equal(n.controls[0].bind,'note.0')
+  const slot={w:144,h:32}
+  const c=p.paint({expanded:false,surface:{chrome:1,page:'timer',parts:[
+    {...slot,kind:'timer',left:23,total:90},{...slot,kind:'activity',canvas:true},
+    {...slot,kind:'media',cover:true,meter:true,text:'one;two'}],dots:[{kind:'watch',w:24,h:24}],
+    alert:{kind:'message',sub:true}}})
+  assert.match(c.parts[0].draw.join(' '),/0:23/)
+  assert.equal(c.parts[1].draw.length,0)
+  assert.ok(c.parts[2].cover && c.parts[2].meter)
+  assert.ok(c.dots[0].draw.length)
+  assert.ok(c.alert.icon && c.alert.sub)
+  assert.ok(c.parts.every(slot=>slot.draw.every(cmd=>!cmd.includes(';'))))
+})

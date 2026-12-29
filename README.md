@@ -4,6 +4,8 @@
 
 新版提供者需要 API 10。宿主支持 `opt_scene=1` 时，`main.js` 绘制展开内容。较早的 API 10 宿主使用自己的原生详情页。活动顺序、屏蔽项、插件画布和点击由 DeskGlaze 统一转发。环轨导航只展示前四个快捷项，所有活动仍可从公用页签进入。
 
+支持 `surface.chrome=1` 时，这个插件负责收起态、小圆点、页签、右键菜单和提醒布局。通知图标由宿主按序号绘制。点「全部活动」可以找到被折叠的插件。
+
 ## 安装和开发
 
 从 [Releases](https://github.com/perfree/deskglaze-island-orbit/releases) 下载 ZIP，解压到 `%APPDATA%\DeskGlaze\plugins\island-orbit\`，确保 `plugin.ini` 与 `main.js` 在这一层。也可以通过商店安装。请先备份同名目录中的本地修改。
@@ -19,5 +21,7 @@ Install **Orbit Island** from the DeskGlaze store or extract the release ZIP to 
 Requires plugin API 10. Hosts supporting `opt_scene=1` use the provider's own detail pages. Earlier API 10 hosts supply native pages. The host keeps publisher canvases, actions, order and blocked activities consistent across providers.
 
 Page-specific permissions cover media, task progress, audio, devices, dropped filenames, clipboard history and notifications. Clipboard history stays in memory and can be disabled. Weather and online lyrics are optional host features. The script has no network or command execution permission.
+
+With `surface.chrome=1`, this plugin lays out compact activities, dots, tabs, context menus and alerts. The host draws notification icons by index. Open “All activities” for hidden tabs.
 
 Use Node.js 22 to run `node --test` and `node tools/package.mjs`. See the [plugin handbook](https://github.com/perfree/deskglaze-plugins/blob/main/docs/writing.en.md#build-your-own-island).

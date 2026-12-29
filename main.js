@@ -9,6 +9,137 @@ function clock(seconds) {
   return (n >= 3600 ? Math.floor(n / 3600) + ':' : '') + pad(Math.floor(n / 60) % 60) + ':' + pad(n % 60)
 }
 
+// Public chrome v1. Coordinates are local to each slot.
+const pageInfo = {
+  home:['E80F','首页','Home'], timer:['E916','计时器','Timer'], watch:['EC92','秒表','Stopwatch'],
+  media:['E8D6','正在播放','Now playing'], jobs:['E896','任务进度','Progress'],
+  files:['E8B7','文件中转站','Files'], devices:['E720','设备','Devices'],
+  audio:['E767','音量','Audio'], notifications:['EA8F','通知','Notifications'],
+  clipboard:['E77F','剪贴板','Clipboard'], activity:['EA86','活动','Activity']
+}
+const symbol = p => p.icon && p.icon!=='0' ? p.icon : pageInfo[p.kind]?.[0] || 'EA86'
+const box = (x,y,w,h) => ({x,y,w,h})
+
+function compact(p,idle,accent,dot) {
+  const {w,h,kind}=p
+  const draw=[], slot={draw}
+  if (!dot && p.canvas) return slot
+  if (!dot && kind==='home') {
+    if (idle?.length) draw.push(['text',7,0,w-14,h,12,'c','fg',clean(idle.join('    '))].join(' '))
+    return slot
+  }
+  let label=p.text, color=p.color||accent, progress=p.value==null ? null : p.value/100
+  if (kind==='media') {
+    if (desk.settings.show==='{title}') label=p.title || label
+    else if (desk.settings.show!=='{music}') label=p.lyric || label
+  } else if (kind==='timer') {
+    label=clock(p.left)
+    color='#FFAC53'
+    progress=p.left/Math.max(1,p.total)
+  } else if (kind==='watch') {
+    label=clock(p.elapsed)
+    color='#FFAC53'
+  } else if (kind==='files' && p.count!=null) {
+    label=tr(p.count+' 个文件',p.count+' files')
+  } else if (kind==='devices') {
+    color=p.camera ? '#58DE98' : '#FFAC53'
+  } else if (kind==='jobs') {
+    color=p.state===4 ? '#FF726B' : p.state===8 ? '#FFCD54' : '#58DE98'
+    progress=p.progress
+  }
+  const cy=h/2, cx=dot ? cy : cy+2
+  const leading=dot || kind!=='activity' || (p.icon && p.icon!=='0') || progress!=null
+  const radius=dot ? 8 : Math.min(10,cy-4)
+  if (kind==='media' && p.cover) {
+    const size=dot ? 18 : h-8
+    slot.cover=box(cx-size/2,cy-size/2,size,size)
+  } else if (progress!=null && progress>=0) {
+    draw.push('ring '+cx+' '+cy+' '+radius+' 2.3 1 #FFFFFF30',
+              'ring '+cx+' '+cy+' '+radius+' 2.3 '+Math.min(1,progress)+' '+color)
+  } else if (leading) {
+    const size=dot ? 12 : 15
+    const icon=p.camera ? 'E714' : symbol(p)
+    draw.push(['circle',cx,cy,radius+2,'#75EAD324'].join(' '))
+    draw.push(['icon',cx-size/2,cy-size/2,size,icon,color].join(' '))
+  }
+  if (dot) return slot
+  const x=leading ? h+1 : 12
+  let end=w-8
+  if (kind==='media' && p.meter) {
+    end=w-36
+    slot.meter=box(w-30,h*.23,19,h*.54)
+  } else if (kind==='jobs' && progress>=0) {
+    end-=42
+    draw.push(['bold',end,0,42,h,12,'r',color,Math.round(progress*100)+'%'].join(' '))
+  }
+  const timed=kind==='watch' || kind==='timer'
+  if (timed) label=label.replace(/^0(?=\d:)/,'')
+  if (label) draw.push([timed?'bold':'text',x,0,Math.max(end-x,1),h,timed?12:12.5,'l',timed?color:'fg',clean(label)].join(' '))
+  return slot
+}
+
+function shell(frame,s,accent) {
+  const {surface:v,width:w}=s
+  if (v.sensor) frame.sensor=['rect 10 2 '+(v.sensor.w-20)+' 2.4 1.2 #92979F']
+  frame.context=[
+    {bind:'publisher',when:'publisher'}, {bind:'sep',when:'publisher'},
+    {bind:'lead',text:tr('固定为主活动','Keep as main activity')},
+    {bind:'leave',when:'publisher',text:tr('不在灵动岛显示','Hide from island')},
+    {bind:'hush',when:'media',text:tr('隐藏此应用的播放','Hide playback from this app')},
+    {bind:'hush',when:'jobs',text:tr('隐藏此应用的进度','Hide progress from this app')},
+    {bind:'pages',text:tr('全部活动','All activities')},
+    {bind:'sep',when:'system'}, {bind:'provider',when:'system'}
+  ]
+  if (v.alert) {
+    // Keep notification content and actions in native slots.
+    const {level,sub,tip}=v.alert, h=tip?v.alert.h:s.height, width=tip?w-24:w
+    const size=Math.min(h-6,30), draw=[]
+    if (tip) draw.push(['rect',0,0,width,h,14,'#FFFFFF18'].join(' '))
+    const alert=frame.alert={draw,icon:box(8,(h-size)/2,size,size),title:box(44,0,width-52,h)}
+    if (level!=null) {
+      const bar=width-99
+      draw.push(['rect',42,h/2-2.5,bar,5,2.5,'#FFFFFF32'].join(' '))
+      if(level>0) draw.push(['rect',42,h/2-2.5,bar*level,5,2.5,accent].join(' '))
+      alert.title=box(width-49,0,47,h)
+    } else if (sub) {
+      const split=Math.round(width*.45)
+      alert.title=tip?box(42,0,split-50,h):box(46,h/2-18,width-56,18)
+      alert.sub=tip?box(split,0,width-split-10,h):box(46,h/2,width-56,17)
+    }
+  }
+  if (!s.expanded) {
+    frame.parts=(v.parts||[]).map(p=>compact(p,v.idle,accent,false))
+    frame.dots=(v.dots||[]).map(p=>compact(p,v.idle,accent,true))
+    return
+  }
+  const pages=v.pages||[], nav=frame.nav=[], hits=frame.navHits=[]
+  frame.labels=pages.map(p=>p.name || pageInfo[p.kind]?.[en?2:1] || p.kind)
+  const active=pages.find(p=>p.selected)
+  const tab=(x,width,icon,bind,on=false,live=false)=>{
+    if(on) nav.push(['circle',x+width/2,20,14,'#75EAD324'].join(' '),
+                    ['ring',x+width/2,20,14,1,1,accent].join(' '))
+    nav.push(['icon',x+(width-14)/2,13,14,icon,on?accent:'#C3C6CE'].join(' '))
+    if(live && !on) nav.push(['circle',x+width-6,10,2,accent].join(' '))
+    hits.push({x,y:5,w:width,h:30,bind})
+  }
+  let right=w-12
+  tab(right-=30,30,'E713','prefs')
+  tab(right-=30,30,v.kept?'E77A':'E718','keep',v.kept)
+  if (active?.panel) tab(right-=30,30,'E8A7','panel')
+  const step=38, capacity=Math.max(2,Math.floor((right-18)/step))
+  const more=pages.length>capacity
+  const visible=pages.slice(0,more?capacity-1:capacity)
+  if (more && active && !visible.includes(active)) visible[visible.length-1]=active
+  let x=12
+  for(const page of visible) {
+    tab(x,step-2,symbol(page),'page.'+page.index,page.selected,page.active)
+    x+=step
+  }
+  if(more) tab(x,step-2,'E712','pages')
+  else if (v.battery && right-x>=48)
+    nav.push(['text',x,0,right-x-7,40,11.5,'r','#A6A8AE',v.battery.level+'%'].join(' '))
+}
+
 function paint(s) {
   const surface = s.surface || {}
   const frame = {rev: s.rev, body: [], controls: []}
@@ -45,6 +176,7 @@ function paint(s) {
   }
   const current = s.activities.find(a => a.id === s.focus)
   // Each provider chooses its own visual layout.
+  if (surface.chrome===1) shell(frame,s,accent)
   frame.bg = desk.settings.color || '#142039'
   frame.radius = s.expanded ? 24 : 14
   frame.draw = ['circle 4 4 38 #668AFF26', 'circle '+(w-8)+' '+h+' 54 #49E3CE20']
@@ -209,8 +341,10 @@ function paint(s) {
       let y=0
       d.items.forEach((note,i)=>{
         const height=30+17*Math.max(1,note.lines.length)
-        text(18,y,w-36,24,13,'l',ink,note.app+'  ·  '+note.title)
-        note.lines.forEach((l,k)=>text(18,y+23+k*17,w-36,17,12,'l',dim,l))
+        const left=surface.chrome===1 ? 62 : 18
+        if (surface.chrome===1) (frame.logos ||= []).push({index:i,x:18,y:y+5,w:34,h:34})
+        text(left,y,w-left-18,24,13,'l',ink,note.app+'  ·  '+note.title,true)
+        note.lines.forEach((l,k)=>text(left,y+23+k*17,w-left-18,17,12,'l',dim,l))
         hit(16,y,w-32,height-2,'note.'+i)
         y+=height
       })
