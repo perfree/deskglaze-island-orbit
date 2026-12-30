@@ -15,6 +15,7 @@ const pageInfo = {
   media:['E8D6','正在播放','Now playing'], jobs:['E896','任务进度','Progress'],
   files:['E8B7','文件中转站','Files'], devices:['E720','设备','Devices'],
   audio:['E767','音量','Audio'], notifications:['EA8F','通知','Notifications'],
+  weather:['E706','天气','Weather'],
   clipboard:['E77F','剪贴板','Clipboard'], activity:['EA86','活动','Activity']
 }
 const symbol = p => p.icon && p.icon!=='0' ? p.icon : pageInfo[p.kind]?.[0] || 'EA86'
@@ -420,6 +421,63 @@ function paint(s) {
     case 'drop':
       group(18,10,w-36,[[tr('暂存文件','Keep files'),'drop.0',true],[tr('复制路径','Copy paths'),'drop.1']],80)
       break
+    case 'weather': {
+      const days=(d.days||[]).slice(0,4)
+      const today=days.find(day=>day.today)
+      const next=days.filter(day=>!day.today).slice(0,3)
+      const ready=Number.isFinite(d.temp)
+      frame.bodyHeight=ready && next.length ? 196 : 104
+      rect(14,4,w-28,84,16,'#FFFFFF12')
+      text(28,11,w-132,20,13,'l',ink,d.city||tr('天气','Weather'),true)
+      icon(w-47,16,13,'E70F',dim)
+      hit(w-58,6,36,32,'prefs')
+      if (!ready) {
+        text(28,34,w-168,42,13,'l',dim,d.message||tr('天气…','Weather…'))
+        button(w-128,43,98,28,tr('设置城市','Set city'),'prefs')
+        break
+      }
+      function sky(x,y,k,code,day=true) {
+        const dot=(dx,dy,r,tint)=>frame.body.push(['circle',x+dx*k,y+dy*k,r*k,tint].join(' '))
+        const glow=day?'#FFD06C':'#BEC8FF'
+        if (!code) {
+          dot(0,0,7,glow)
+          if (day) for(let i=0;i<8;i++) dot(11*Math.cos(i*Math.PI/4),11*Math.sin(i*Math.PI/4),1.3,glow)
+          else dot(2,-2,2,'#99A6DF')
+          return
+        }
+        if (code<3) dot(6,-5,6,glow)
+        const base=code<=3?3:0
+        dot(-7,base,5,ink)
+        dot(0,base-3,8,ink)
+        dot(7,base,5,ink)
+        rect(x-7*k,y+base*k,14*k,5*k,k,ink)
+        if (code===45 || code===48) {
+          for (const dy of [8,11]) rect(x-9*k,y+dy*k,18*k,1.4*k,k,dim)
+        } else if (code>3) {
+          const snow=code>=71 && code<=77 || code===85 || code===86
+          for (const dx of [-6,0,6]) {
+            if (snow) dot(dx,9,1.6,'#C1E7FF')
+            else rect(x+dx*k,y+7*k,1.8*k,4*k,k,code>=95 && dx===0 ? glow : '#71C8FF')
+          }
+        }
+      }
+      text(26,30,111,48,31,'l',ink,d.temp+'°C',true)
+      const feels=d.feels==null?'':tr('体感 ','Feels like ')+d.feels+'°'
+      text(142,32,w-240,22,14,'l',ink,d.name+'   '+feels,true)
+      if(today) text(142,56,w-240,17,12,'l',dim,tr('今天  ','Today  ')+today.low+'° / '+today.high+'°')
+      sky(w-85,48,1.85,d.code,d.day)
+      const cw=(w-28)/Math.max(1,next.length)
+      next.forEach((day,i)=>{
+        const x=14+i*cw
+        if(i) rect(x-.5,102,1,66,.5,'#FFFFFF26')
+        text(x,96,cw,18,12,'c',dim,day.weekday+'  '+day.date.slice(5))
+        sky(x+cw/2-33,133,.86,day.code)
+        text(x+cw/2-14,120,cw/2+12,26,11.5,'l',ink,day.name)
+        text(x,148,cw,22,13,'c',ink,day.low+'° / '+day.high+'°',true)
+      })
+      if(next.length) text(16,172,w-32,16,10,'r',dim,'Open-Meteo')
+      break
+    }
     case 'clipboard':
       if (!d.items.length) { empty(tr('还没有复制记录','No clipboard history')); break }
       d.items.forEach((c,i) => {

@@ -2,6 +2,12 @@
 
 在 DeskGlaze 的插件商店搜索「环轨灵动岛」，安装并启用。如果已经有其他岛，打开插件详情，点击「切换到这个灵动岛」。默认空闲时只留细线。需要常驻时手动开启「平常也显示」。
 
+## 日期、天气和剪贴板
+
+- 想只看时间和星期，把前两个位置分别设为「时钟」和「星期」，其余位置留空。原来的「日期」保留显示效果，改名为「日期和星期」。
+- 展开后点太阳图标查看天气，点铅笔设置城市。实况和未来三天的预报共用 Open-Meteo 数据。城市留空时不会查询天气。
+- 打开「记录复制过的文字」后，可为「灵动岛剪贴板历史」指定快捷键。按一次直达第一页，再按一次收起。快捷键默认关闭。
+
 ## 细线和音乐控制
 
 需要全屏横条时，将「全屏或遮挡灵动岛时」设为「收为细线」或「细线穿透」。在插件设置中拖动滑块调整细线长度和粗细。样式可选自动、纯黑、半透明、强调色或跟随封面颜色。输入 0–100 可指定不透明度，留空使用样式默认值。全屏时鼠标始终穿透。
@@ -33,6 +39,8 @@
 使用 Node.js 22 运行 `node --test` 和 `node tools/package.mjs`。发布时推送与 `plugin.ini` 版本相符的 `vX.Y.Z` 标签。参见[开发手册](https://github.com/perfree/deskglaze-plugins/blob/main/docs/writing.md#制作灵动岛)。
 
 ## English
+
+Set the first two slots to **Clock** and **Weekday** for a time-only view with the day of the week. **Date + weekday** preserves the original format. Use the sun tab to see current conditions and the next three days, and the pencil to set a city. With **Remember copied text** enabled, the optional **Island clipboard history** shortcut opens or closes text history. Update both the provider and DeskGlaze for these options.
 
 Update both DeskGlaze and the plugin for these controls. Choose **Show indicator** or **Pass through** to display a line in full screen. Adjust the indicator length and thickness with the sliders. Choose a style and leave opacity blank for its default, or enter a value from 0 to 100. Full-screen input always passes through.
 

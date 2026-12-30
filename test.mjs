@@ -102,6 +102,30 @@ test('the provider leaves publisher canvases intact and routes shortcuts by id',
   assert.equal(f.body.length,0)
   if (f.buttons) assert.equal(p.click(f.buttons[1].act),'clock')
 })
+test('weather tab is discoverable and renders the city, local days and settings',()=>{
+  assert.match(manifest,/^opt_forecast=1$/m)
+  const fields=manifest.split(/\r?\n/).filter(line=>/^set(?:\.en)?=(left|right|third|fourth) /.test(line))
+  assert.equal(fields.length,4)
+  for(const f of fields) {
+    const ids=f.split('|').at(-1).split(';').map(o=>o.split(':').at(-1).trim()).sort()
+    assert.deepEqual(ids,['0','1','2','3','4','5','6','7','8'])
+  }
+  for(const lang of ['zh','en']) for(const width of [440,520,720]) {
+    const p=provider(lang)
+    const days=Array.from({length:4},(_,i)=>({today:i===0,date:'2027-01-0'+(i+1),weekday:'Fri',name:'Snow',code:[1,71,63,45][i],low:-6,high:0}))
+    const data={city:'Yixing',temp:0,feels:-2,code:1,day:true,name:'Cloudy',days}
+    const paint=data=>p.paint({width,surface:{top:40,chrome:1,page:'weather',pages:[{kind:'weather',index:0,selected:true}],data}})
+    const f=paint(data)
+    assert.equal(f.labels[0],lang==='zh'?'天气':'Weather')
+    assert.equal(f.bodyHeight,196)
+    assert.ok(f.body.length<=128 && f.body.some(o=>o.endsWith('0°C')))
+    assert.ok(f.body.some(o=>o.includes('01-04')))
+    assert.doesNotMatch(f.body.join(' '),/NaN|undefined|Infinity/)
+    for(const frame of [f,paint({message:'offline'}),paint({...data,days:[],feels:null})])
+      assert.ok(frame.controls.some(c=>c.bind==='prefs' && c.x+c.w<=width && c.y+c.h<=frame.bodyHeight))
+  }
+})
+
 const pages={
   home:{clock:'11:02',date:'12/29',timers:true,minutes:15},
   timer:{left:12,total:60,pending:60},watch:{elapsed:120},
