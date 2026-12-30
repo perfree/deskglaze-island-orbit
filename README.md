@@ -2,6 +2,14 @@
 
 在 DeskGlaze 的插件商店搜索「环轨灵动岛」，安装并启用。如果已经有其他岛，打开插件详情，点击「切换到这个灵动岛」。默认空闲时只留细线。需要常驻时手动开启「平常也显示」。
 
+## 细线和音乐控制
+
+需要全屏横条时，将「全屏或遮挡灵动岛时」设为「收为细线」或「细线穿透」。在插件设置中拖动滑块调整细线长度和粗细。样式可选自动、纯黑、半透明、强调色或跟随封面颜色。输入 0–100 可指定不透明度，留空使用样式默认值。全屏时鼠标始终穿透。
+
+选择「歌词和歌手（双行）」后，上行加粗显示当前歌词，没有歌词时显示歌名。下行显示歌手，宽度不会随歌词变化。点击收起或展开状态下的封面可切回播放器。展开时，封面旁显示可用的播放来源图标，播放按钮与律动音柱使用封面配色。关闭「跳动动画」可隐藏音柱。
+
+请同时更新主程序和插件。音乐页的静音按钮随系统状态切换图标，音量页的滑块与百分比由主程序实时绘制。
+
 ## 耳机电量与通知
 
 本分支依赖 DeskGlaze 0.2.7 之后的插件 API 11 和新增的灵动岛接口。请先发布配套主程序，再发布插件。
@@ -25,6 +33,10 @@
 使用 Node.js 22 运行 `node --test` 和 `node tools/package.mjs`。发布时推送与 `plugin.ini` 版本相符的 `vX.Y.Z` 标签。参见[开发手册](https://github.com/perfree/deskglaze-plugins/blob/main/docs/writing.md#制作灵动岛)。
 
 ## English
+
+Update both DeskGlaze and the plugin for these controls. Choose **Show indicator** or **Pass through** to display a line in full screen. Adjust the indicator length and thickness with the sliders. Choose a style and leave opacity blank for its default, or enter a value from 0 to 100. Full-screen input always passes through.
+
+Choose **Lyrics and artist (two lines)** for a steady width and a bold lyric or title above the artist. Click the cover to switch to the player. The expanded view shows the source icon when available. Playback controls and moving bars use the cover color. The mute icon follows system audio, and the host draws the volume slider and percentage while you drag.
 
 Install **Orbit Island** from the DeskGlaze store or extract the release ZIP to `%APPDATA%\DeskGlaze\plugins\island-orbit\`. Reload, enable it and select it in plugin details. **Always visible** defaults to off. The island collapses to a thin line when idle.
 

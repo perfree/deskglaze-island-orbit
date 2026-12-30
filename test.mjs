@@ -21,6 +21,68 @@ test('idle is opt-in in both locales',()=>{
   for (const key of ['set','set.en']) assert.ok(manifest.split(/\r?\n/).some(line=>line.startsWith(key+'=idle ') && line.endsWith('switch 0')))
   assert.match(manifest,/^flash_idle=\{@idle\}$/m)
 })
+test('music follows mute and the audio slider uses live host layers when available',()=>{
+  const p=provider('zh')
+  for(const muted of [false,true,false]){
+    const f=p.paint({surface:{page:'media',top:40,data:{...pages.media,muted}}})
+    assert.ok(f.body.some(op=>op.startsWith('icon ') && op.includes(muted?' E74F ':' E767 ')))
+    assert.ok(f.controls.some(c=>c.bind==='mute'))
+  }
+  const audio=liveVolume=>p.paint({surface:{page:'audio',top:40,data:{...pages.audio,liveVolume}}})
+  const live=audio(true), track=live.layers.find(l=>l.source==='audio.volume')
+  const hit=live.controls.find(c=>c.bind==='volume')
+  assert.equal(track.x,hit.x)
+  assert.equal(track.w,hit.w)
+  assert.ok(track.y>=40+hit.y && track.y+track.h<=40+hit.y+hit.h)
+  assert.ok(live.layers.some(l=>l.source==='audio.percent'))
+  assert.doesNotMatch(live.body.join(' '),/45%/)
+  assert.match(audio(false).body.join(' '),/45%/)
+})
+test('indicator dimensions, opacity and bilingual settings survive a legacy field limit',()=>{
+  const p=provider('en')
+  for(const key of ['set','set.en']) {
+    const fields=manifest.split(/\r?\n/).filter(l=>l.startsWith(key+'='))
+    assert.ok(fields.length<=48)
+    for(const name of ['style','width','height','alpha']) {
+      assert.ok(fields.slice(32).some(l=>l.startsWith(key+'=line_'+name+' ')))
+      assert.ok(manifest.includes('opt_line_'+name+'={@line_'+name+'}'))
+    }
+  }
+  const surface={chrome:1,sensor:{w:220,h:11,stroke:8,opacity:.5},parts:[],page:'home'}
+  const f=p.paint({expanded:false,surface})
+  assert.match(f.sensor[0],/^rect 10 1.5 200 8 4 #[0-9A-Fa-f]{6}80$/)
+})
+test('compact lyrics use a bold title fallback and a separate artist row',()=>{
+  const p=provider('zh',{show:'{lyric}'})
+  const part={kind:'media',w:230,h:32,cover:true,meter:true,title:'Title',artist:'Singer',text:'Title - Singer'}
+  for(const lyric of [null,'Now singing','Short']) {
+    const f=p.paint({expanded:false,surface:{chrome:1,motion:1,parts:[{...part,lyric}],page:'media'}})
+    const [top,artist]=f.parts[0].draw
+    assert.ok(top.startsWith('bold ') && top.endsWith(' '+(lyric||'Title')))
+    assert.ok(artist.startsWith('text ') && artist.endsWith(' Singer'))
+    assert.equal(f.layers[0].source,'media.art')
+  }
+})
+test('expanded playback shows source and a cover-tinted live meter clear of all buttons',()=>{
+  const p=provider('en')
+  for(const width of [440,520,720]){
+    const draw=options=>p.paint({width,surface:{top:40,motion:1,page:'media',tone:'#301003',
+      data:{...pages.media,sourceIcon:true,meter:true,playing:true,...options}}})
+    const f=draw({}), layer=source=>f.layers.find(l=>l.source===source)
+    const meter=layer('media.meter'), source=layer('media.source')
+    const cover=f.controls.find(c=>c.bind==='player'), mute=f.controls.find(c=>c.bind==='mute')
+    assert.ok(source.x>=cover.x && source.x+source.w<=cover.x+cover.w)
+    assert.ok(meter.x>=mute.x+mute.w && meter.x+meter.w<=Math.min(310,width*.57))
+    assert.match(meter.color,/^#[0-9a-f]{6}$/i)
+    assert.notEqual(meter.color,'#301003')
+    assert.ok(f.body.some(op=>op.endsWith(' E769 '+meter.color)))
+    assert.ok(!draw({meter:false}).layers.some(l=>l.source==='media.meter'))
+    const paused=draw({playing:false,sourceIcon:false})
+    assert.ok(paused.body.some(op=>op.endsWith(' E768 '+meter.color)))
+    assert.deepEqual(paused.controls,f.controls)
+    assert.ok(!paused.layers.some(l=>['media.meter','media.source'].includes(l.source)))
+  }
+})
 test('only the matching protocol and granted page get controls',()=>{
   const p=provider('zh')
   assert.equal(p.paint({version:2}),undefined)
