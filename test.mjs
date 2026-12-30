@@ -118,3 +118,34 @@ test('shared layers use provider coordinates, not hit bounds',()=>{
   assert.equal(notes.layers[0].source,'notification.0')
   assert.equal(notes.controls[0].bind,'note.0')
 })
+
+test('API 11 notification settings and native controls fit both alert layouts',()=>{
+  assert.match(manifest,/^api=11$/m)
+  for (const k of ['note_mode','note_time','note_hover','note_count','note_glow','headset']) {
+    assert.ok(manifest.includes('={@'+k+'}'))
+    for (const prefix of ['set','set.en']) assert.ok(manifest.includes(prefix+'='+k+' |'))
+  }
+  for (const tip of [true,false]) {
+    const f=provider('zh').paint({expanded:tip,width:tip?440:272,height:56,
+      surface:{chrome:1,page:'home',alert:{kind:'message',tip,h:32,sub:true,reserve:68,stack:tip?0:10}}})
+    for (const r of [f.alert.title,f.alert.sub,f.alert.icon]) {
+      assert.ok(r.w>0 && r.h>0 && r.x+r.w<=(tip?348:204) && r.y+r.h<=(tip?32:46))
+    }
+  }
+})
+test('headset cells retain zero and omit unknown values without moving output bindings',()=>{
+  for(const lang of ['zh','en']) for(const width of [380,440,720]) {
+    const paint=battery=>provider(lang).paint({width,surface:{chrome:1,page:'audio',top:40,
+      data:{volume:.3,items:[{name:'out',on:true}],headset:{name:'My AirPods',battery}}}})
+    const f=paint({left:{level:0},right:{level:100},case:{level:30,charging:true}})
+    assert.equal(f.bodyHeight,144)
+    assert.equal(f.controls.find(c=>c.bind==='output.0').y,106)
+    assert.equal(f.body.filter(op=>op.startsWith('ring ')).length,6)
+    assert.ok(f.body.some(op=>op.endsWith(' 0%')) && f.body.some(op=>op.includes(' E945 ')))
+    assert.ok(!paint({}).body.some(op=>op.startsWith('ring ')))
+    assert.equal(paint({single:{level:80}}).body.filter(op=>op.startsWith('ring ')).length,2)
+    const alert=provider(lang).paint({expanded:false,width:260,height:46,surface:{chrome:1,page:'home',
+      alert:{kind:'message',sub:true,headset:0}}}).alert
+    assert.ok(alert.draw.some(op=>op.startsWith('ring ')))
+  }
+})

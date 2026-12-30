@@ -96,10 +96,17 @@ function shell(frame,s,accent) {
   ]
   if (v.alert) {
     // Keep notification content and actions in native slots.
-    const {level,sub,tip}=v.alert, h=tip?v.alert.h:s.height, width=tip?w-24:w
+    const {level,sub,tip,reserve=0,stack=0,headset}=v.alert
+    const h=tip?v.alert.h:s.height-stack, width=(tip?w-24:w)-reserve
     const size=Math.min(h-6,30), draw=[]
     if (tip) draw.push(['rect',0,0,width,h,14,'#FFFFFF18'].join(' '))
     const alert=frame.alert={draw,icon:box(8,(h-size)/2,size,size),title:box(44,0,width-52,h)}
+    if (headset!=null) {
+      const r=Math.min(17,h/2-2), x=24
+      alert.icon=box(x-r+3,h/2-r+3,2*r-6,2*r-6)
+      draw.push('ring '+x+' '+(h/2)+' '+r+' 2 1 #FFFFFF30',
+        'ring '+x+' '+(h/2)+' '+r+' 2 '+(headset/100)+' '+(headset<=20?'#FF887D':accent))
+    }
     if (level!=null) {
       const bar=width-99
       draw.push(['rect',42,h/2-2.5,bar,5,2.5,'#FFFFFF32'].join(' '))
@@ -248,7 +255,7 @@ function paint(s) {
   const heights = {
     home:130, media:Math.max(74,(d.lyrics?.length || 0)*24)+34,
     timer:62, watch:62, jobs:d.total>1 ? 252 : 8+42*rows,
-    audio:44+32*rows, devices:84, drop:112,
+    audio:44+32*rows+(d.headset?68:0), devices:84, drop:112,
     files:rows ? 46+(d.total>1 ? 2 : Math.ceil(rows/6))*78 : 92,
     clipboard:rows ? 44+(d.total>1 ? 3 : Math.ceil(rows/2))*30 : 64,
     notifications:surface.page==='notifications' && rows ?
@@ -322,13 +329,35 @@ function paint(s) {
       })
       pager(210)
       break
-    case 'audio':
+    case 'audio': {
       button(16,0,78,30,d.muted ? tr('取消静音','Unmute') : tr('静音','Mute'),'mute',d.muted)
       track(112,14,w-192,d.muted ? 0 : d.volume)
       hit(112,2,w-192,28,'volume')
       text(w-74,0,55,30,12,'r',ink,Math.round(100*(d.volume||0))+'%')
-      d.items.forEach((item,i) => button(16,38+i*32,w-32,28,(item.on ? '✓  ' : '')+item.name,'output.'+i,item.on))
+      if (d.headset) {
+        const {name,battery:b} = d.headset
+        const cells = [[tr('左耳','Left'),b.left],[tr('右耳','Right'),b.right],
+          [tr('充电盒','Case'),b.case],[tr('耳机','Headset'),b.single]].filter(([,cell])=>cell)
+        rect(16,36,w-32,60,15,'#FFFFFF0F')
+        icon(27,55,21,'E7F6',accent)
+        const cellWidth=Math.min(82,Math.floor((w-172)/Math.max(cells.length,1)))
+        const start=w-22-cellWidth*cells.length
+        text(57,43,start-62,24,12,'l',ink,name,true)
+        text(57,67,start-62,19,11,'l',dim,tr('已连接','Connected'))
+        if (!cells.length) text(w-170,43,141,45,11,'r',dim,tr('未报告电量','No battery level'))
+        cells.forEach(([label,cell],i)=>{
+          const x=start+i*cellWidth, cy=66, color=cell.level<=20 && !cell.charging ? '#FF887D' : accent
+          frame.body.push('ring '+(x+13)+' '+cy+' 10 2.5 1 #FFFFFF24',
+            'ring '+(x+13)+' '+cy+' 10 2.5 '+(cell.level/100)+' '+color)
+          if (cell.charging) icon(x+7,60,12,'E945',accent)
+          text(x+27,46,cellWidth-28,18,10.5,'l',dim,label)
+          text(x+27,64,cellWidth-28,21,12,'l',ink,cell.level+'%',true)
+        })
+      }
+      const offset=d.headset?68:0
+      d.items.forEach((item,i) => button(16,38+offset+i*32,w-32,28,(item.on ? '✓  ' : '')+item.name,'output.'+i,item.on))
       break
+    }
     case 'files': {
       if (!d.items.length) {
         empty(tr('把文件拖到这里暂存','Drop files here to keep them handy'))
